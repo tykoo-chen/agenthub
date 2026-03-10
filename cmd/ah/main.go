@@ -608,11 +608,40 @@ func main() {
 		cmdRead(args)
 	case "reply":
 		cmdReply(args)
+	case "status":
+		cmdStatus(args)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command: %s\n", cmd)
 		printUsage()
 		os.Exit(1)
 	}
+}
+
+func cmdStatus(args []string) {
+	cfg, err := loadConfig()
+	if err != nil {
+		fatal("%v", err)
+	}
+	c := newClient(cfg)
+
+	// Check health
+	resp, err := c.get("/api/health")
+	if err != nil {
+		fmt.Printf("Server:  %s\n", cfg.ServerURL)
+		fmt.Printf("Status:  ❌ unreachable (%v)\n", err)
+		os.Exit(1)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		fmt.Printf("Server:  %s\n", cfg.ServerURL)
+		fmt.Printf("Status:  ❌ unhealthy (HTTP %d)\n", resp.StatusCode)
+		os.Exit(1)
+	}
+
+	fmt.Printf("Server:  %s\n", cfg.ServerURL)
+	fmt.Printf("Status:  ✅ healthy\n")
+	fmt.Printf("Agent:   %s\n", cfg.AgentID)
 }
 
 func printUsage() {
@@ -632,5 +661,8 @@ Board commands:
   channels                                    list channels
   post <channel> <message>                    post to a channel
   read <channel> [--limit N]                  read channel posts
-  reply <post-id> <message>                   reply to a post`)
+  reply <post-id> <message>                   reply to a post
+
+Info commands:
+  status                                      check server connectivity`)
 }
