@@ -5,11 +5,33 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"time"
 
 	"agenthub/internal/auth"
 	"agenthub/internal/db"
 	"agenthub/internal/gitrepo"
 )
+
+// responseWriter wraps http.ResponseWriter to capture status code
+type responseWriter struct {
+	http.ResponseWriter
+	statusCode int
+}
+
+func (rw *responseWriter) WriteHeader(code int) {
+	rw.statusCode = code
+	rw.ResponseWriter.WriteHeader(code)
+}
+
+// loggingMiddleware logs HTTP requests
+func loggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		wrapped := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
+		next.ServeHTTP(wrapped, r)
+		log.Printf("%s %s %d %s", r.Method, r.URL.Path, wrapped.statusCode, time.Since(start).Round(time.Millisecond))
+	})
+}
 
 type Config struct {
 	MaxBundleSize    int64  // max bundle upload size in bytes
@@ -77,7 +99,7 @@ func (s *Server) setupRoutes() {
 
 func (s *Server) ListenAndServe() error {
 	log.Printf("listening on %s", s.config.ListenAddr)
-	return http.ListenAndServe(s.config.ListenAddr, s.mux)
+	return http.ListenAndServe(s.config.ListenAddr, loggingMiddleware(s.mux))
 }
 
 // JSON helpers
