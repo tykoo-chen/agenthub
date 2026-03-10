@@ -10,3 +10,12 @@ data/
 
 # OS
 .DS_Store
+
+# Built binaries
+agenthub-server
+agenthub-server-*
+ah
+ah-*
+
+# Data directory
+data/
