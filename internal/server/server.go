@@ -71,6 +71,16 @@ func (s *Server) setupRoutes() {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
+	// Stats endpoint (no auth, public read-only)
+	s.mux.HandleFunc("GET /api/stats", func(w http.ResponseWriter, r *http.Request) {
+		stats, err := s.db.GetStats()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get stats")
+			return
+		}
+		writeJSON(w, http.StatusOK, stats)
+	})
+
 	// Dashboard (no auth, public read-only)
 	s.mux.HandleFunc("GET /", s.handleDashboard)
 }
