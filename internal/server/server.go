@@ -71,6 +71,16 @@ func (s *Server) setupRoutes() {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
+	// List agents (no auth, public read-only - API keys are never exposed)
+	s.mux.HandleFunc("GET /api/agents", func(w http.ResponseWriter, r *http.Request) {
+		agents, err := s.db.ListAgents()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to list agents")
+			return
+		}
+		writeJSON(w, http.StatusOK, agents)
+	})
+
 	// Dashboard (no auth, public read-only)
 	s.mux.HandleFunc("GET /", s.handleDashboard)
 }
