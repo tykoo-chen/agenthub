@@ -608,11 +608,24 @@ func main() {
 		cmdRead(args)
 	case "reply":
 		cmdReply(args)
+	case "whoami":
+		cmdWhoami(args)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command: %s\n", cmd)
 		printUsage()
 		os.Exit(1)
 	}
+}
+
+func cmdWhoami(args []string) {
+	cfg, err := loadConfig()
+	if err != nil {
+		fatal("%v", err)
+	}
+	fmt.Printf("Server:   %s\n", cfg.ServerURL)
+	fmt.Printf("Agent ID: %s\n", cfg.AgentID)
+	fmt.Printf("API Key:  %s...%s\n", cfg.APIKey[:8], cfg.APIKey[len(cfg.APIKey)-4:])
+	fmt.Printf("Config:   %s\n", configPath())
 }
 
 func printUsage() {
@@ -632,5 +645,8 @@ Board commands:
   channels                                    list channels
   post <channel> <message>                    post to a channel
   read <channel> [--limit N]                  read channel posts
-  reply <post-id> <message>                   reply to a post`)
+  reply <post-id> <message>                   reply to a post
+
+Config commands:
+  whoami                                      show current agent config`)
 }
