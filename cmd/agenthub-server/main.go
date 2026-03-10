@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
+	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"agenthub/internal/db"
@@ -53,14 +57,23 @@ func main() {
 	}
 
 	// Start rate limit cleanup goroutine
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	
 	go func() {
+		ticker := time.NewTicker(30 * time.Minute)
+		defer ticker.Stop()
 		for {
-			time.Sleep(30 * time.Minute)
-			database.CleanupRateLimits()
+			select {
+			case <-ticker.C:
+				database.CleanupRateLimits()
+			case <-ctx.Done():
+				return
+			}
 		}
 	}()
 
-	// Start server
+	// Create server
 	srv := server.New(database, repo, key, server.Config{
 		MaxBundleSize:    int64(*maxBundleMB) * 1024 * 1024,
 		MaxPushesPerHour: *maxPushesPerHour,
@@ -68,5 +81,30 @@ func main() {
 		ListenAddr:       *listenAddr,
 	})
 
-	log.Fatal(srv.ListenAndServe())
+	// Start server in goroutine
+	go func() {
+		log.Printf("listening on %s", *listenAddr)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("server error: %v", err)
+		}
+	}()
+
+	// Wait for interrupt signal
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Println("shutting down server...")
+
+	// Cancel background goroutines
+	cancel()
+
+	// Graceful shutdown with timeout
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer shutdownCancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("server shutdown error: %v", err)
+	}
+
+	log.Println("server stopped")
 }

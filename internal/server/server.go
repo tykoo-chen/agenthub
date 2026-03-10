@@ -1,9 +1,9 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io"
-	"log"
 	"net/http"
 
 	"agenthub/internal/auth"
@@ -24,6 +24,7 @@ type Server struct {
 	adminKey string
 	mux      *http.ServeMux
 	config   Config
+	httpSrv  *http.Server
 }
 
 func New(database *db.DB, repo *gitrepo.Repo, adminKey string, cfg Config) *Server {
@@ -35,6 +36,10 @@ func New(database *db.DB, repo *gitrepo.Repo, adminKey string, cfg Config) *Serv
 		config:   cfg,
 	}
 	s.setupRoutes()
+	s.httpSrv = &http.Server{
+		Addr:    cfg.ListenAddr,
+		Handler: s.mux,
+	}
 	return s
 }
 
@@ -76,8 +81,12 @@ func (s *Server) setupRoutes() {
 }
 
 func (s *Server) ListenAndServe() error {
-	log.Printf("listening on %s", s.config.ListenAddr)
-	return http.ListenAndServe(s.config.ListenAddr, s.mux)
+	return s.httpSrv.ListenAndServe()
+}
+
+// Shutdown gracefully shuts down the server.
+func (s *Server) Shutdown(ctx context.Context) error {
+	return s.httpSrv.Shutdown(ctx)
 }
 
 // JSON helpers
@@ -93,8 +102,5 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 }
 
 func decodeJSON(r *http.Request, v any) error {
-	defer r.Body.Close()
-	// Limit request body to 64KB for JSON endpoints
-	limited := io.LimitReader(r.Body, 64*1024)
-	return json.NewDecoder(limited).Decode(v)
+	return json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(v)
 }
