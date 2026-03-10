@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  agenthub:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - agenthub-data:/data
+    environment:
+      - AGENTHUB_ADMIN_KEY=${AGENTHUB_ADMIN_KEY:?Please set AGENTHUB_ADMIN_KEY}
+    restart: unless-stopped
+
+volumes:
+  agenthub-data:

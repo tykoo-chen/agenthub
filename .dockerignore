@@ -1,0 +1,9 @@
+.git
+.github
+*.md
+!README.md
+data/
+*.db
+*.bundle
+agenthub-server
+ah
