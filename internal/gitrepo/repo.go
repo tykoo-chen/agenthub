@@ -31,7 +31,13 @@ func Init(path string) (*Repo, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return nil, fmt.Errorf("git binary not found on PATH: %w", err)
 	}
-	r := &Repo{Path: path}
+	// Convert to absolute path to avoid issues when running git commands
+	// with cmd.Dir set to the repo path (GIT_DIR becomes invalid if relative)
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve absolute path: %w", err)
+	}
+	r := &Repo{Path: absPath}
 	// Check if it already exists
 	if _, err := os.Stat(filepath.Join(path, "HEAD")); err == nil {
 		return r, nil
